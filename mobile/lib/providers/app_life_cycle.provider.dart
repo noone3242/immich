@@ -10,6 +10,7 @@ import 'package:immich_mobile/providers/background_sync.provider.dart';
 import 'package:immich_mobile/providers/backup/backup.provider.dart';
 import 'package:immich_mobile/providers/gallery_permission.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/memory.provider.dart';
+import 'package:immich_mobile/providers/infrastructure/photos_archive.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/platform.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
 import 'package:immich_mobile/providers/permission.provider.dart';
@@ -38,6 +39,7 @@ class AppLifeCycleNotifier extends StateNotifier<AppLifeCycleEnum> {
   Future<void> handleAppResume() async {
     state = AppLifeCycleEnum.resumed;
     _log.info("App resumed");
+    _ref.read(photosArchiveCleanupServiceProvider).valueOrNull?.onAppResumed();
 
     // Prevent overlapping resume operations
     if (_resumeOperation != null && !_resumeOperation!.isCompleted) {
@@ -150,6 +152,7 @@ class AppLifeCycleNotifier extends StateNotifier<AppLifeCycleEnum> {
           _resumeBackup(),
           _safeRun(backgroundManager.syncCloudIds, "syncCloudIds"),
         ]);
+        await _safeRun(_reconcilePhotosArchive, "photosArchive");
       } else {
         await _safeRun(backgroundManager.hashAssets, "hashAssets");
       }
@@ -160,6 +163,14 @@ class AppLifeCycleNotifier extends StateNotifier<AppLifeCycleEnum> {
     } catch (e, stackTrace) {
       _log.severe("Error during background sync", e, stackTrace);
     }
+  }
+
+  Future<void> _reconcilePhotosArchive() async {
+    if (!_ref.read(photosArchiveAvailableProvider) || !Store.get(StoreKey.photosArchiveEnabled, false)) {
+      return;
+    }
+    final queue = await _ref.read(photosArchiveQueueServiceProvider.future);
+    await queue.reconcile();
   }
 
   Future<void> _resumeBackup() async {
@@ -191,6 +202,8 @@ class AppLifeCycleNotifier extends StateNotifier<AppLifeCycleEnum> {
     state = AppLifeCycleEnum.paused;
     _wasPaused = true;
     _log.info("App paused");
+    _ref.read(photosArchiveCleanupServiceProvider).valueOrNull?.onAppPaused();
+    _ref.read(photosArchiveQueueServiceProvider).valueOrNull?.pause();
 
     // Prevent overlapping pause operations
     if (_pauseOperation != null && !_pauseOperation!.isCompleted) {

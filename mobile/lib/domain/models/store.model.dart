@@ -21,6 +21,14 @@ enum StoreKey<T> {
 
   syncMigrationStatus<String>._(1013),
 
+  photosArchiveEnabled<bool>._(1100),
+  photosArchiveScopeGeneration<int>._(1101),
+  photosArchiveActiveProfileId<String>._(1102),
+  photosArchiveLibraryEpoch<String>._(1103),
+  photosArchiveSyncFavorites<bool>._(1104),
+  photosArchiveAllowICloudDownload<bool>._(1105),
+  photosArchiveLastAuthorization<String>._(1106),
+
   // Legacy keys that have been migrated to the new metadata store
   legacyBackupRequireCharging<bool>._(7),
   legacyBackupTriggerDelay<int>._(8),

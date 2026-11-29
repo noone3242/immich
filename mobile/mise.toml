@@ -118,6 +118,20 @@ run = "flutter pub run flutter_native_splash:create"
 description = "Run mobile tests"
 run = "flutter test"
 
+[tasks."test:ios-archive-native"]
+description = "Run the Photos archive native logic checks on macOS"
+run = '''
+if [ "$(uname)" != "Darwin" ]; then
+  exit 0
+fi
+mkdir -p build/archive-native-tests
+xcrun swiftc -O \
+  ios/Runner/Sync/Archive/ArchiveNativeLogic.swift \
+  ios/ArchiveNativeTests/main.swift \
+  -o build/archive-native-tests/archive-native-tests
+./build/archive-native-tests/archive-native-tests
+'''
+
 [tasks.analyze]
 alias = "lint"
 description = "Analyze Dart code"

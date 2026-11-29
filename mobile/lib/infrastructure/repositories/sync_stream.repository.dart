@@ -4,6 +4,7 @@ import 'package:collection/collection.dart';
 import 'package:drift/drift.dart';
 import 'package:immich_mobile/constants/constants.dart';
 import 'package:immich_mobile/data/db/main/database.dart';
+import 'package:immich_mobile/data/db/main/table/archive/archive.drift.dart';
 import 'package:immich_mobile/data/db/main/table/asset/edit.drift.dart';
 import 'package:immich_mobile/data/db/main/table/asset/ocr.drift.dart';
 import 'package:immich_mobile/data/db/main/table/local/album.drift.dart';
@@ -28,6 +29,7 @@ import 'package:immich_mobile/domain/models/asset_edit.model.dart';
 import 'package:immich_mobile/domain/models/memory.model.dart';
 import 'package:immich_mobile/domain/models/user.model.dart';
 import 'package:immich_mobile/domain/models/user_metadata.model.dart';
+import 'package:immich_mobile/domain/utils/photos_archive.utils.dart';
 import 'package:immich_mobile/extensions/string_extensions.dart';
 import 'package:immich_mobile/infrastructure/repositories/sync_stream.repository.drift.dart';
 import 'package:immich_mobile/infrastructure/utils/exif.converter.dart';
@@ -395,6 +397,11 @@ class SyncStreamRepository extends DatabaseAccessor<Drift> with $SyncStreamRepos
         for (final metadata in data) {
           if (metadata.key == kMobileMetadataKey) {
             batch.deleteWhere(_db.remoteAssetCloudIdEntity, (row) => row.assetId.equals(metadata.assetId));
+          } else if (metadata.key.startsWith(kArchiveMetadataKeyPrefix)) {
+            batch.deleteWhere(
+              _db.remoteAssetArchiveSnapshotEntity,
+              (row) => row.assetId.equals(metadata.assetId) & row.key.equals(metadata.key),
+            );
           }
         }
       });
@@ -423,6 +430,17 @@ class SyncStreamRepository extends DatabaseAccessor<Drift> with $SyncStreamRepos
               _db.remoteAssetCloudIdEntity,
               companion.copyWith(assetId: Value(metadata.assetId)),
               onConflict: DoUpdate((_) => companion),
+            );
+          } else if (metadata.key.startsWith(kArchiveMetadataKeyPrefix)) {
+            final companion = RemoteAssetArchiveSnapshotEntityCompanion(
+              assetId: Value(metadata.assetId),
+              key: Value(metadata.key),
+              valueJson: Value(jsonEncode(metadata.value)),
+            );
+            batch.insert(
+              _db.remoteAssetArchiveSnapshotEntity,
+              companion,
+              onConflict: DoUpdate((_) => RemoteAssetArchiveSnapshotEntityCompanion(valueJson: companion.valueJson)),
             );
           }
         }

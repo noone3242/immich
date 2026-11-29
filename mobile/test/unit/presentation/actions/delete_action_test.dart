@@ -34,6 +34,7 @@ void main() {
   tearDown(() async {
     debugDefaultTargetPlatformOverride = null;
     await StoreService.I.put(StoreKey.manageLocalMediaAndroid, false);
+    await StoreService.I.put(StoreKey.photosArchiveEnabled, false);
     await context.dispose();
   });
 
@@ -107,6 +108,33 @@ void main() {
 
         verify(() => cleanupService.deleteLocalAssets(['local'])).called(1);
         verify(() => assetService.trash([asset.id])).called(1);
+      });
+
+      testWidgets('warns that the NAS copy is trashed too when Photos archive mode is on', (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        await StoreService.I.put(StoreKey.photosArchiveEnabled, true);
+        final asset = owned(localId: 'local');
+
+        await pumpDelete(tester, {asset});
+        await respondToDialog(tester, confirm: false);
+
+        verifyNever(() => cleanupService.deleteLocalAssets(any()));
+        verifyNever(() => assetService.trash(any()));
+        debugDefaultTargetPlatformOverride = null;
+      });
+
+      testWidgets('trashes the merged asset after the Photos archive warning is confirmed', (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        await StoreService.I.put(StoreKey.photosArchiveEnabled, true);
+        when(() => cleanupService.deleteLocalAssets(['local'])).thenAnswer((_) async => 1);
+        final asset = owned(localId: 'local');
+
+        await pumpDelete(tester, {asset});
+        await respondToDialog(tester, confirm: true);
+
+        verify(() => cleanupService.deleteLocalAssets(['local'])).called(1);
+        verify(() => assetService.trash([asset.id])).called(1);
+        debugDefaultTargetPlatformOverride = null;
       });
 
       testWidgets('does not trash a merged asset when the MANAGE_MEDIA prompt is cancelled', (tester) async {

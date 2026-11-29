@@ -92,4 +92,28 @@ void main() {
       },
     );
   });
+
+  group('v36 photos archive tables', () {
+    test('keeps existing rows and adds empty archive tables', () async {
+      final schema = await verifier.schemaAt(35);
+      schema.rawDatabase.execute('''
+        INSERT INTO local_album_entity (id, name, backup_selection) VALUES ('album-1', 'Camera', 0);
+        INSERT INTO local_asset_entity (id, name, type, created_at, updated_at, checksum, is_favorite) VALUES ('asset-1', 'a.jpg', 1, '2026-07-24T10:00:00.000Z', '2026-07-24T10:00:00.000Z', 'sha', 1);
+      ''');
+
+      final db = Drift(schema.newConnection());
+      await verifier.migrateAndValidate(db, 36);
+
+      final local = await db.select(db.localAssetEntity).getSingle();
+      expect(local.checksum, 'sha');
+      expect(local.isFavorite, isTrue);
+      expect(await db.select(db.archiveAssetEntity).get(), isEmpty);
+      expect(await db.select(db.archiveServerProfileEntity).get(), isEmpty);
+      expect(
+        await db.select(db.remoteAssetArchiveSnapshotEntity).get(),
+        isEmpty,
+      );
+      await db.close();
+    });
+  });
 }

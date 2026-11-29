@@ -7,7 +7,9 @@ import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/exif.model.dart';
 import 'package:immich_mobile/extensions/platform_extensions.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
+import 'package:immich_mobile/presentation/pages/photos_archive/photos_archive_labels.dart';
 import 'package:immich_mobile/providers/infrastructure/asset.provider.dart';
+import 'package:immich_mobile/providers/infrastructure/photos_archive.provider.dart';
 
 @RoutePage()
 class AssetTroubleshootPage extends StatelessWidget {
@@ -40,6 +42,7 @@ class _AssetDetailsView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _AssetPropertiesSection(asset: asset),
+        _PhotosArchiveSection(asset: asset),
         const SizedBox(height: 16),
         Text(
           context.t.matching_assets,
@@ -309,6 +312,60 @@ class _RemoteAssetSection extends ConsumerWidget {
         return _AssetPropertiesSection(asset: remoteAsset);
       },
     );
+  }
+}
+
+class _PhotosArchiveSection extends ConsumerWidget {
+  final BaseAsset asset;
+
+  const _PhotosArchiveSection({required this.asset});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sources =
+        ref
+            .watch(photosArchiveAssetSnapshotsProvider((localId: asset.localId, remoteId: asset.remoteId)))
+            .valueOrNull ??
+        const <PhotosArchiveSourceSnapshot>[];
+    return Column(
+      children: [
+        for (final (index, source) in sources.indexed)
+          _PropertySectionCard(
+            title: sources.length > 1
+                ? '${context.t.photos_archive_title} (${index + 1}/${sources.length})'
+                : context.t.photos_archive_title,
+            properties: _properties(context, source),
+          ),
+      ],
+    );
+  }
+
+  List<_PropertyItem> _properties(BuildContext context, PhotosArchiveSourceSnapshot source) {
+    final record = source.record;
+    final snapshot = source.snapshot;
+    final sourceInfo = snapshot?['source'] as Map?;
+    final albums = (snapshot?['albums'] as List?)?.whereType<Map>().map((album) => album['name']).join(', ');
+    return [
+      _PropertyItem(label: 'Source', value: (sourceInfo?['localId'] ?? record?.localId)?.toString()),
+      _PropertyItem(
+        label: 'Classification',
+        value: record?.classification == null ? null : archiveClassificationLabel(context.t, record!.classification!),
+      ),
+      _PropertyItem(
+        label: 'Blocked',
+        value: record?.blockReason == null ? null : archiveBlockReasonLabel(context.t, record!.blockReason!),
+      ),
+      _PropertyItem(label: 'Last verified', value: record?.lastL3At?.toLocal().toString()),
+      _PropertyItem(label: 'Snapshot', value: snapshot?['state']?.toString()),
+      _PropertyItem(label: 'Photos favorite', value: snapshot?['photosFavorite']?.toString()),
+      _PropertyItem(
+        label: 'Archive pick',
+        value: (snapshot?['archiveSelected'] ?? record?.archiveSelected)?.toString(),
+      ),
+      _PropertyItem(label: 'Albums', value: albums),
+      _PropertyItem(label: 'Device copy', value: record?.deletionState.name),
+      _PropertyItem(label: 'Not kept', value: context.t.photos_archive_not_kept),
+    ];
   }
 }
 

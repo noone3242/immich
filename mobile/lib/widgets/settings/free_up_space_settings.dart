@@ -275,7 +275,12 @@ class _FreeUpSpaceSettingsState extends ConsumerState<FreeUpSpaceSettings> {
                   borderRadius: const BorderRadius.all(Radius.circular(12)),
                   border: Border.all(color: context.primaryColor.withValues(alpha: 0.25)),
                 ),
-                child: Text(context.t.free_up_space_description, style: context.textTheme.bodyMedium),
+                child: Text(
+                  CurrentPlatform.isIOS
+                      ? '${context.t.free_up_space_description}\n\n${context.t.free_up_space_index_match_note}'
+                      : context.t.free_up_space_description,
+                  style: context.textTheme.bodyMedium,
+                ),
               ),
             ),
 

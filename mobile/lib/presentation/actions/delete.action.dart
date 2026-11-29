@@ -122,6 +122,16 @@ class DeleteAction extends AssetActionBuilder {
   }) async {
     final assetService = ref.read(assetServiceProvider);
     final message = context.t.trash_action_prompt(count: remoteIds.length);
+    if (localIds.isNotEmpty && _isPhotosArchiveEnabled(ref)) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (_) =>
+            ConfirmDialog(title: context.t.trash, content: context.t.photos_archive_trash_warning, ok: context.t.trash),
+      );
+      if (confirmed != true || !context.mounted) {
+        return null;
+      }
+    }
     if (localIds.isNotEmpty) {
       final count = await _cleanupLocalAssets(context, ref, localIds, isLocalOnly: isLocalOnly);
       if (count <= 0) {
@@ -144,7 +154,9 @@ class DeleteAction extends AssetActionBuilder {
       context: context,
       builder: (_) => ConfirmDialog(
         title: context.t.delete_dialog_title,
-        content: context.t.delete_dialog_alert,
+        content: _isPhotosArchiveEnabled(ref)
+            ? '${context.t.delete_dialog_alert}\n\n${context.t.photos_archive_delete_warning}'
+            : context.t.delete_dialog_alert,
         ok: context.t.delete_permanently,
       ),
     );
@@ -162,6 +174,9 @@ class DeleteAction extends AssetActionBuilder {
     return message;
   }
 }
+
+bool _isPhotosArchiveEnabled(WidgetRef ref) =>
+    CurrentPlatform.isIOS && ref.read(storeServiceProvider).get(.photosArchiveEnabled, false);
 
 final _cleanupStateProvider = Provider.family.autoDispose<List<String>?, ActionSource>((ref, source) {
   final assets = ref.watch(assetsActionProvider(source));

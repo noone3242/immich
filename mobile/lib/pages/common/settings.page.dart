@@ -2,6 +2,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart' hide Store;
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
+import 'package:immich_mobile/extensions/platform_extensions.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
 import 'package:immich_mobile/routing/router.dart';
 import 'package:immich_mobile/widgets/settings/advanced_settings.dart';
@@ -110,6 +111,17 @@ class _MobileLayout extends StatelessWidget {
                 ],
         )
         .toList();
+    if (CurrentPlatform.isIOS) {
+      settings.insert(
+        SettingSection.backup.index + 1,
+        SettingsCard(
+          icon: Icons.inventory_2_outlined,
+          title: context.t.photos_archive_title,
+          subtitle: context.t.photos_archive_subtitle,
+          onTap: () => context.pushRoute(const PhotosArchiveRoute()),
+        ),
+      );
+    }
     settings.add(
       SettingsCard(
         icon: Icons.auto_awesome_outlined,
@@ -147,6 +159,14 @@ class _TabletLayout extends HookWidget {
                   ),
                 ),
               ),
+              if (CurrentPlatform.isIOS)
+                SliverToBoxAdapter(
+                  child: ListTile(
+                    title: Text(context.t.photos_archive_title),
+                    leading: const Icon(Icons.inventory_2_outlined),
+                    onTap: () => context.pushRoute(const PhotosArchiveRoute()),
+                  ),
+                ),
               SliverToBoxAdapter(
                 child: ListTile(
                   title: Text(context.t.whats_new),

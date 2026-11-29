@@ -3,6 +3,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:immich_mobile/data/db/main/database.dart';
+import 'package:immich_mobile/domain/models/album/local_album.model.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/domain/services/local_sync.service.dart';
@@ -235,6 +236,83 @@ void main() {
       expect(localAsset.createdAt.millisecondsSinceEpoch ~/ 1000, 1700000000);
       expect(localAsset.updatedAt.millisecondsSinceEpoch ~/ 1000, 1732000000);
       expect(localAsset.updatedAt, isNot(localAsset.createdAt));
+    });
+  });
+
+  group('LocalSyncService - favorite changes in the full diff on iOS', () {
+    final album = LocalAlbum(id: 'album', name: 'Camera', updatedAt: DateTime(2025), assetCount: 1);
+    PlatformAsset platformAsset({required bool isFavorite}) => PlatformAsset(
+      id: 'asset',
+      name: 'a.jpg',
+      type: AssetType.image.index,
+      createdAt: 1700000000,
+      updatedAt: 1700000000,
+      width: 10,
+      height: 10,
+      durationMs: 0,
+      orientation: 0,
+      isFavorite: isFavorite,
+      playbackStyle: PlatformAssetPlaybackStyle.image,
+    );
+
+    setUp(() {
+      registerFallbackValue(album);
+      registerFallbackValue(<String, String>{});
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      when(
+        () => mockLocalAlbumRepository.getAssets('album'),
+      ).thenAnswer((_) async => [platformAsset(isFavorite: false).toLocalAsset()]);
+      when(
+        () => mockNativeSyncApi.getAssetsForAlbum('album'),
+      ).thenAnswer((_) async => [platformAsset(isFavorite: true)]);
+      when(() => mockNativeSyncApi.getCloudIdForAssetIds(any())).thenAnswer((_) async => []);
+      when(() => mockLocalAlbumRepository.updateCloudMapping(any())).thenAnswer((_) async {});
+      when(
+        () => mockLocalAlbumRepository.upsert(
+          any(),
+          toUpsert: any(named: 'toUpsert'),
+          toDelete: any(named: 'toDelete'),
+        ),
+      ).thenAnswer((_) async {});
+    });
+
+    tearDown(() async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      await Store.put(StoreKey.photosArchiveEnabled, false);
+    });
+
+    test('updates a favorite-only change when Photos archive mode is on', () async {
+      await Store.put(StoreKey.photosArchiveEnabled, true);
+
+      await sut.fullDiff(album, album);
+
+      final upserted =
+          verify(
+                () => mockLocalAlbumRepository.upsert(
+                  any(),
+                  toUpsert: captureAny(named: 'toUpsert'),
+                  toDelete: any(named: 'toDelete'),
+                ),
+              ).captured.single
+              as Iterable<LocalAsset>;
+      expect(upserted.single.isFavorite, isTrue);
+    });
+
+    test('keeps the existing behavior when Photos archive mode is off', () async {
+      await Store.put(StoreKey.photosArchiveEnabled, false);
+
+      await sut.fullDiff(album, album);
+
+      final upserted =
+          verify(
+                () => mockLocalAlbumRepository.upsert(
+                  any(),
+                  toUpsert: captureAny(named: 'toUpsert'),
+                  toDelete: any(named: 'toDelete'),
+                ),
+              ).captured.single
+              as Iterable<LocalAsset>;
+      expect(upserted, isEmpty);
     });
   });
 }
